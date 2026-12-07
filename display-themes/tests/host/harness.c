@@ -14,6 +14,7 @@
 #include "segment_layout.h"
 #include "dashboard_layouts.h"
 #include "concept_layouts.h"
+#include "kurocat_layout.h"
 #include "fonts_carrefinho.h"
 
 uint32_t host_ticks;
@@ -124,7 +125,9 @@ static int verify_modifiers(lv_obj_t *o, uint8_t flags, int style) {
             bool active = (flags & masks[i]) != 0;
             if (style==5) assert(lv_color_eq(lv_obj_get_style_bg_color(lv_obj_get_parent(o), 0),
                 lv_color_hex(active ? 0xFFCA13 : 0x1B2420)));
-            if(style==10) {
+            if(style==13) {
+                assert(lv_color_eq(lv_obj_get_style_text_color(o,0),lv_color_hex(active?0xD4F044:0x6C7883)));
+            } else if(style==10) {
                 const uint32_t idle[]={0xB99A6B,0x7FB9AD,0x8CA7C9,0xC68D83};
                 const uint32_t held[]={0xFFD181,0xB8F2DF,0xD2E5FF,0xFFD4C8};
                 assert(lv_color_eq(lv_obj_get_style_text_color(o,0),lv_color_hex(active?held[i]:idle[i])));
@@ -187,17 +190,17 @@ int main(int argc,char **argv) {
     lv_obj_t *cycle_screen=lv_obj_create(NULL);lv_obj_remove_style_all(cycle_screen);
     lv_obj_set_size(cycle_screen,280,240);prospector_layouts_init(cycle_screen);
     prospector_layouts_set_style(PROSPECTOR_LAYOUT_FIELD);
-    for(int n=0;n<60;n++) {
-        int expected=(n%12)+1;assert(prospector_layouts_get_style()==expected);
+    for(int n=0;n<65;n++) {
+        int expected=(n%13)+1;assert(prospector_layouts_get_style()==expected);
         prospector_layouts_next();
     }
-    for(int n=0;n<60;n++) {
-        prospector_layouts_prev();int expected=12-(n%12);
+    for(int n=0;n<65;n++) {
+        prospector_layouts_prev();int expected=13-(n%13);
         assert(prospector_layouts_get_style()==expected);
     }
     prospector_layouts_destroy();lv_obj_delete(cycle_screen);
-    const char *names[]={"field","operator","radii","yads","industrial","segment","orbit","split","mono","tape","blueprint","terminal"};
-    for(int style=1;style<=12;style++) {
+    const char *names[]={"field","operator","radii","yads","industrial","segment","orbit","split","mono","tape","blueprint","terminal","kurocat"};
+    for(int style=1;style<=13;style++) {
         lv_obj_t *screen=lv_obj_create(NULL);lv_obj_remove_style_all(screen);
         lv_obj_set_size(screen,280,240);lv_obj_set_style_bg_opa(screen,255,0);
         lv_obj_set_style_bg_color(screen,lv_color_black(),0);lv_screen_load(screen);
@@ -224,13 +227,14 @@ int main(int argc,char **argv) {
                     if(style==5)industrial_layout_update(&data,"VERY_LONG_LAYER_NAME");
                     if(style==6)segment_layout_update(&data,"VERY_LONG_LAYER_NAME");
                     if(style>=7&&style<=9)dashboard_layout_update(&data,"VERY_LONG_LAYER_NAME");
-                    if(style>=10)concept_layout_update(&data,"VERY_LONG_LAYER_NAME");
+                    if(style>=10&&style<=12)concept_layout_update(&data,"VERY_LONG_LAYER_NAME");
+                    if(style==13)kurocat_layout_update(&data,"VERY_LONG_LAYER_NAME");
                     /* Palette changes must preserve the full DYA layer name. */
                     for(int repeat=0;repeat<4;repeat++)prospector_layouts_cycle_palette();
                 }
                 for(int t=0;t<5;t++){host_ticks+=100;lv_tick_inc(100);lv_timer_handler();}
                 lv_obj_update_layout(screen);text_count=0;inspect(screen,names[style-1]);check_overlaps(names[style-1]);
-                if(style>=5)assert(verify_connection_icon(screen,data.usb_connected?LV_SYMBOL_USB:data.ble_connected?LV_SYMBOL_BLUETOOTH:LV_SYMBOL_CLOSE)==(style==10?0:1));
+                if(style>=5&&style<=12)assert(verify_connection_icon(screen,data.usb_connected?LV_SYMBOL_USB:data.ble_connected?LV_SYMBOL_BLUETOOTH:LV_SYMBOL_CLOSE)==(style==10?0:1));
                 if(style>=5)assert(verify_modifiers(screen,data.modifier_flags,style)==4);
                 if(style==7) {
                     lv_obj_t *dash=lv_obj_get_child(screen,0);int gauges=0;
@@ -278,6 +282,27 @@ int main(int argc,char **argv) {
         lv_screen_load(parking_screen);
         prospector_layouts_destroy();lv_obj_delete(screen);
     }
+    /* KUROCAT WPM animation must move, then stop invalidating when idle. */
+    lv_obj_t *cat_screen=lv_obj_create(NULL);lv_obj_remove_style_all(cat_screen);
+    lv_obj_set_size(cat_screen,280,240);lv_screen_load(cat_screen);
+    prospector_layouts_init(cat_screen);prospector_layouts_set_style(PROSPECTOR_LAYOUT_KUROCAT);
+    struct prospector_keyboard_data cat_data={.wpm_value=42,.has_dynamic_data=true,.battery_level=83,.peripheral_battery={79,0,0}};
+    memcpy(cat_data.current_layer_name,"BASE",5);prospector_layouts_update(&cat_data);lv_refr_now(d);
+    unsigned cat_frames=0;
+    for(int k=0;k<30;k++) {
+        unsigned before=flush_count;
+        lv_tick_inc(50);host_ticks+=50;lv_timer_handler();lv_refr_now(d);
+        if(flush_count>before)cat_frames++;
+        if(argc>1){char path[1024];snprintf(path,sizeof(path),"%s/kurocat-motion-%02d.ppm",argv[1],k);FILE*f=fopen(path,"wb");assert(f);fprintf(f,"P6\n280 240\n255\n");fwrite(frame,1,sizeof(frame),f);fclose(f);}
+    }
+    assert(cat_frames>=3);
+    cat_data.wpm_value=0;prospector_layouts_update(&cat_data);lv_refr_now(d);
+    unsigned cat_idle=flush_count;
+    for(int k=0;k<20;k++){lv_tick_inc(50);host_ticks+=50;lv_timer_handler();lv_refr_now(d);}
+    assert(flush_count==cat_idle);
+    lv_screen_load(parking_screen);prospector_layouts_destroy();lv_obj_delete(cat_screen);
+    lv_tick_inc(100);host_ticks+=100;lv_timer_handler();lv_refr_now(d);
+    printf("KUROCAT motion, idle redraw suppression and teardown passed\n");
     /* A real 60-second sampling trace; fixture values are not production data. */
     lv_obj_t *trace_screen=lv_obj_create(NULL);lv_obj_remove_style_all(trace_screen);
     lv_obj_set_size(trace_screen,280,240);lv_screen_load(trace_screen);prospector_layouts_init(trace_screen);
@@ -360,6 +385,6 @@ int main(int argc,char **argv) {
     lv_obj_t *dya_screen=lv_obj_create(NULL);lv_obj_remove_style_all(dya_screen);
     lv_obj_set_size(dya_screen,280,240);prospector_layouts_init(dya_screen);test_dya_contract();
     prospector_layouts_destroy();lv_obj_delete(dya_screen);
-    printf("288 layout states checked; %d foreground rectangles; unsafe: %d; clipped: %d; overlapping: %d\n",inspected,failures,clipping_failures,overlap_failures);
+    printf("312 layout states checked; %d foreground rectangles; unsafe: %d; clipped: %d; overlapping: %d\n",inspected,failures,clipping_failures,overlap_failures);
     return failures||clipping_failures||overlap_failures?1:0;
 }
