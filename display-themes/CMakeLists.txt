@@ -14,7 +14,7 @@ if(CONFIG_ZMK_PROSPECTOR_SCANNER_ORIGINAL)
       src/connection_icon.c src/connection_icons_20.c
       src/prospector_layouts.c src/field_layout.c
       src/operator_layout.c src/radii_layout.c
-      src/kurocat_layout.c src/concept_layouts.c src/tape_cassette_image.c src/blueprint_title_40.c src/blueprint_numeric_32.c src/terminal_title_52.c
+      src/agent_status.c src/kurocat_layout.c src/kurocat_frames.c src/concept_layouts.c src/tape_cassette_image.c src/blueprint_title_40.c src/blueprint_numeric_32.c src/terminal_title_52.c
       src/dashboard_layouts.c src/dashboard_numeric_52.c src/dashboard_base_72.c src/dashboard_mono_96.c
       src/segment_layout.c src/segment_18.c src/segment_26.c src/segment_36.c src/segment_48.c src/segment_80.c
       src/yads_layout.c src/yads_history.c src/yads_input.c src/industrial_layout.c src/industrial_numeric_32.c src/industrial_battery_32.c src/industrial_display_56.c src/industrial_brand_28.c
@@ -25,4 +25,18 @@ endif()
 
 if(CONFIG_ZMK_PROSPECTOR_DYA_SETTINGS)
   target_sources(app PRIVATE src/dya_battery_bridge.c)
+endif()
+
+if(CONFIG_ZMK_PROSPECTOR_DYA_SETTINGS)
+  target_sources(app PRIVATE src/agent_status_rpc.c)
+  list(APPEND CMAKE_MODULE_PATH ${ZEPHYR_BASE}/modules/nanopb)
+  include(nanopb)
+  set(NANOPB_GENERATE_CPP_APPEND_PATH TRUE)
+  set(NANOPB_GENERATE_CPP_STANDALONE OFF)
+  zephyr_library_named(prospector_agent_proto)
+  nanopb_generate_cpp(agent_proto_sources agent_proto_headers RELPATH ${CMAKE_CURRENT_SOURCE_DIR}
+      proto/prospector_agent.proto)
+  target_sources(${ZEPHYR_CURRENT_LIBRARY} PRIVATE ${agent_proto_sources} ${agent_proto_headers})
+  target_include_directories(app PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/proto)
+  add_dependencies(app ${ZEPHYR_CURRENT_LIBRARY})
 endif()

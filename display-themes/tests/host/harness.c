@@ -14,6 +14,7 @@
 #include "dashboard_layouts.h"
 #include "concept_layouts.h"
 #include "kurocat_layout.h"
+#include "agent_status.h"
 #include "fonts_carrefinho.h"
 
 uint32_t host_ticks;
@@ -271,6 +272,25 @@ int main(int argc,char **argv) {
     unsigned cat_idle=flush_count;
     for(int k=0;k<20;k++){lv_tick_inc(50);host_ticks+=50;lv_timer_handler();lv_refr_now(d);}
     assert(flush_count==cat_idle);
+    assert(kurocat_agent_status_set(99,6000)<0);
+    assert(kurocat_agent_status_set(KUROCAT_AGENT_WORKING,0)<0);
+    assert(kurocat_agent_status_set(KUROCAT_AGENT_WORKING,30001)<0);
+    for(int state=KUROCAT_AGENT_THINKING;state<=KUROCAT_AGENT_ERROR;state++) {
+        assert(kurocat_agent_status_set(state,6000)==0);
+        unsigned ai_before=flush_count;
+        for(int k=0;k<40;k++) {
+            lv_tick_inc(50);host_ticks+=50;lv_timer_handler();lv_refr_now(d);
+            if(argc>1){char path[1024];snprintf(path,sizeof(path),"%s/kurocat-ai-%d-%02d.ppm",argv[1],state,k);FILE*f=fopen(path,"wb");assert(f);fprintf(f,"P6\n280 240\n255\n");fwrite(frame,1,sizeof(frame),f);fclose(f);}
+        }
+        assert(flush_count>ai_before);
+        lv_obj_update_layout(cat_screen);text_count=0;inspect(cat_screen,"kurocat-ai");check_overlaps("kurocat-ai");
+        assert(kurocat_agent_status_get()==state);
+    }
+    host_ticks+=6001;lv_tick_inc(6001);lv_timer_handler();lv_refr_now(d);
+    assert(kurocat_agent_status_get()==KUROCAT_AGENT_IDLE);
+    unsigned expired=flush_count;
+    for(int k=0;k<20;k++){lv_tick_inc(50);host_ticks+=50;lv_timer_handler();lv_refr_now(d);}
+    assert(flush_count==expired);
     lv_screen_load(parking_screen);prospector_layouts_destroy();lv_obj_delete(cat_screen);
     lv_tick_inc(100);host_ticks+=100;lv_timer_handler();lv_refr_now(d);
     printf("KUROCAT motion, idle redraw suppression and teardown passed\n");

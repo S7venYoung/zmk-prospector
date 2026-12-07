@@ -13,3 +13,5 @@ strong { display: block; font-size: 88px; line-height: 1.05; text-align: center;
 button { width: 100%; border: 0; border-radius: 12px; padding: 14px; background: #ffbf18; color: #101411; font-size: 17px; font-weight: 800; cursor: pointer; }
 button:disabled { opacity: .65; }
 small { display: block; margin-top: 12px; color: #7c847d; text-align: center; }
+
+.agent strong { margin-top: 10px; font-size: 28px; color: #d4f044; }
