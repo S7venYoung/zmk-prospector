@@ -1,6 +1,6 @@
 # Prospector Display Themes
 
-可单独引用的十二主题 ZMK 模块：FIELD、OPERATOR、RADII、YADS、INDUSTRIAL、SEGMENT、ORBIT、SPLIT、MONO、TAPE、BLUEPRINT、TERMINAL。
+可单独引用的十三主题 ZMK 模块：FIELD、OPERATOR、RADII、YADS、INDUSTRIAL、SEGMENT、ORBIT、SPLIT、MONO、TAPE、BLUEPRINT、TERMINAL。
 目标画布为 **280×240 横屏**，前景避让 **R43 + 2 px** 圆角安全区。
 
 ![九个主题](docs/themes.png)
@@ -53,7 +53,7 @@ CONFIG_ZMK_PROSPECTOR_SCANNER_ORIGINAL=y
 不启用 DYA 时，使用硬件模块的主题切换入口：
 `prospector_layouts_next()` / `prospector_layouts_prev()`，或在 LVGL 线程调用
 `prospector_layouts_set_style()`。布局 ID 为 1 FIELD、2 OPERATOR、3 RADII、
-4 YADS、5 INDUSTRIAL、6 SEGMENT、7 ORBIT、8 SPLIT、9 MONO、10 TAPE、11 BLUEPRINT、12 TERMINAL；ID 0 CLASSIC 不在本模块内。
+4 YADS、5 INDUSTRIAL、6 SEGMENT、7 ORBIT、8 SPLIT、9 MONO、10 TAPE、11 BLUEPRINT、12 TERMINAL、13 KUROCAT；ID 0 CLASSIC 不在本模块内。
 硬件模块的默认布局 Kconfig 范围仍为 0–4，因此 INDUSTRIAL 使用运行时 ID 5，
 不要将 `CONFIG_PROSPECTOR_DEFAULT_LAYOUT` 设为 5。
 
@@ -71,13 +71,13 @@ DYA Studio → Settings → `dongle_display_settings`：
 
 | 设置 | 值 |
 | --- | --- |
-| `display_theme` | 0 FIELD / 1 OPERATOR / 2 RADII / 3 YADS / 4 INDUSTRIAL / 5 SEGMENT / 6 ORBIT / 7 SPLIT / 8 MONO / 9 TAPE / 10 BLUEPRINT / 11 TERMINAL |
+| `display_theme` | 0 FIELD / 1 OPERATOR / 2 RADII / 3 YADS / 4 INDUSTRIAL / 5 SEGMENT / 6 ORBIT / 7 SPLIT / 8 MONO / 9 TAPE / 10 BLUEPRINT / 11 TERMINAL / 12 KUROCAT |
 | `display_palette` | 0–3，仅 FIELD/OPERATOR/RADII 使用 |
 | `display_brightness` | 1–100，沿用 ms2 PWM 反向逻辑 |
 | `left_hand_slot` / `right_hand_slot` | 0 或 1，必须不同 |
 
 Write 应用，Save 持久保存。修改通过 LVGL 定时器应用。
-DYA 主题编号为 **0–11**，与内部布局 ID **1–12** 相差 1。
+DYA 主题编号为 **0–12**，与内部布局 ID **1–13** 相差 1。
 DYA 适配同时通过 split transport 获取左右手电量，未知电量不伪造数值。
 YADS 固定黑底白字；INDUSTRIAL 固定黄黑配色，底部为修饰键状态，
 电池为长条与窄数字，无百分号。名称 BASE/LOWER/RAISE 可避免长名称回退到小字体。
@@ -92,7 +92,7 @@ clang -std=c99 -Wall -Wextra -Werror -I display-themes/src \
 ```
 
 从复制出的目录运行时，移除命令中的 `display-themes/` 前缀。
-主机检查使用真实 LVGL，覆盖十二主题×四配色×六状态、圆角边界、裁切、文字重叠、
+主机检查使用真实 LVGL，覆盖十三主题×四配色×六状态、圆角边界、裁切、文字重叠、
 主题切换、DYA 设置与修饰键状态。它不代替固件编译和实机验证。
 字体生成器为 `scripts/make-industrial-fonts.py`，需 Pillow；源位图随目录提供，
 固件构建直接使用预生成 C 文件，不需要 Python/Pillow。
@@ -163,3 +163,13 @@ DYA 9=TAPE, 10=BLUEPRINT, 11=TERMINAL; values 0–8 are retained. The shared ren
 TAPE includes the player chassis, solid layer label, four coloured modifier keys with centered text, mirrored motion, increased drive speed and inertial coast after zero WPM or data loss. SPLIT includes large SYS/NAV glyphs.
 
 Dongle keeps its local keyboard data, DYA battery bridge, split configuration and `prospector_ms2 corne_dongle` build target. Host checks run with broadcast scanner disabled. No scanner boot animation or receiver code is enabled.
+
+## KUROCAT (theme 13)
+
+DYA `display_theme=12` selects KUROCAT (internal layout ID 13). The previous theme values keep their meanings.
+
+Native LVGL 2D adaptation of qianyiai/KuroCat, black skin palette and character cues from `src/builtinCats.ts` and `src/catEngine.ts`, upstream commit `d4b771a067f90527e1e6e6819227a2b091cc6dbc`. The original MIT notice is retained in `artwork/KuroCat-LICENSE`.
+
+Received WPM drives alternating paw motion and a decorative keyboard highlight. This is a typing-activity animation, not individual key event reconstruction. Layer name, left/right battery values and modifiers use the existing device data. Animation redraws only the cat/keyboard scene and stops when WPM is zero or data is unavailable.
+
+![KUROCAT native LVGL preview](docs/kurocat.png)
