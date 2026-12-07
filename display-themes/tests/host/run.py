@@ -12,7 +12,7 @@ flags=['-include','stdlib.h','-DLV_USE_LOG=1','-DLV_LOG_PRINTF=1','-DLV_LOG_LEVE
        '-I'+str(lvgl),'-I'+str(lvgl/'src'),'-I'+str(root/'tests/host/stubs'),
        '-I'+str(root/'src'),'-I'+str(shared)]
 sources=list((lvgl/'src').rglob('*.c'))
-sources += [p for p in (root/'src').glob('*.c') if p.name not in {'yads_input.c', 'dya_settings.c', 'dya_battery_bridge.c'}]
+sources += [p for p in (root/'src').glob('*.c') if p.name not in {'yads_input.c', 'dya_settings.c', 'dya_battery_bridge.c', 'agent_status_rpc.c'}]
 sources+=list((shared/'fonts_carrefinho').glob('*.c'))
 sources += [root/f'fonts/impact_{size}.c' for size in (16,20)]
 sources += [root/'tests/host/harness.c', root/'tests/host/dya_contract.c']

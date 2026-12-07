@@ -178,6 +178,26 @@ DYA `display_theme=12` selects KUROCAT (internal layout ID 13). The previous the
 
 Native LVGL 2D adaptation of qianyiai/KuroCat, black skin palette and character cues from `src/builtinCats.ts` and `src/catEngine.ts`, upstream commit `d4b771a067f90527e1e6e6819227a2b091cc6dbc`. The original MIT notice is retained in `artwork/KuroCat-LICENSE`.
 
-Received WPM drives alternating paw motion and a decorative keyboard highlight. This is a typing-activity animation, not individual key event reconstruction. Layer name, left/right battery values and modifiers use the existing device data. Animation redraws only the cat/keyboard scene and stops when WPM is zero or data is unavailable.
+The cat and keyboard use 38 poses rendered from the original 2D engine at 2x resolution,
+then uniformly scaled with Lanczos antialiasing to the display scene. Original body curves,
+eyes, tail, mouse and keyboard legends are retained; this is not a geometric redraw.
+The 128-color atlas is preserved in `artwork/kurocat-frames.png`. Lossless XOR/LZSS packing
+uses 147,472 bytes for the base and animation streams plus a 1,024-byte palette; playback
+uses one 36,056-byte indexed frame buffer and a 928-byte scanline. A theme-specific
+streaming decoder avoids allocating a full RGBA image on the 48 KB LVGL heap. Actual firmware memory/link fit still needs a target build.
+
+Received WPM drives the original typing poses. The existing Prospector Codex Bridge can
+also send thinking, working, waiting, done and error via `s7venyoung__agent_status`.
+Thinking/waiting use the original curious pose, work uses original simulated key presses,
+done uses the original happy expression and error uses the original cross expression.
+These are the original 2D motions, not the upstream 3D renderer. Real WPM is never replaced
+with invented AI WPM. Status expires after six seconds without a bridge heartbeat.
+In idle mode the original WPM animation remains; zero WPM stops frame redraws.
+Layer, batteries and modifiers retain their device data.
+
+Regenerate exported PNG poses using `scripts/render-kurocat-frames.cjs UPSTREAM OUTPUT`
+with esbuild/playwright available to Node, then run `scripts/pack-kurocat-frames.py OUTPUT`
+with Pillow. The renderer disables audio and uses deterministic time/randomness. Running
+the packer without arguments regenerates C assets from the tracked atlas.
 
 ![KUROCAT native LVGL preview](docs/kurocat.png)
