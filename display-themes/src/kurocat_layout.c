@@ -4,88 +4,117 @@
  * WPM drives a typing animation, not a per-key event reconstruction.
  */
 #include "kurocat_layout.h"
+#include "agent_status.h"
 #include "fonts_carrefinho.h"
-#include <draw/lv_draw_triangle.h>
+#include "kurocat_frames.h"
+#include <draw/lv_image_decoder_private.h>
 #include <stdio.h>
 #include <string.h>
 LV_FONT_DECLARE(impact_16);
 LV_FONT_DECLARE(industrial_numeric_32);
 #define BG 0x20252D
-#define FUR 0x141314
 #define LIME 0xD4F044
 static lv_obj_t *root, *scene, *layer_label, *rate_label, *batteries[2], *mod_labels[4];
 static lv_timer_t *motion_timer;
+static lv_obj_t *agent_label;
+static enum kurocat_agent_state agent_state;
 static uint8_t wpm, modifiers, phase;
 static bool live, initialized;
 static uint32_t elapsed;
 
-static void rectangle(lv_layer_t *layer, int x, int y, int width, int height,
-                      uint32_t color, int radius) {
-    lv_draw_rect_dsc_t style;
-    lv_draw_rect_dsc_init(&style);
-    style.bg_color = lv_color_hex(color);
-    style.bg_opa = LV_OPA_COVER;
-    style.radius = radius;
-    lv_area_t area = {x, y, x + width - 1, y + height - 1};
-    lv_draw_rect(layer, &style, &area);
+/* The source engine renders offline at 2x; firmware decodes only one indexed frame.
+ * This preserves the original curves, keyboard legends and antialiasing without a JS runtime. */
+static uint8_t frame_data[1024 + KUROCAT_FRAME_WIDTH * KUROCAT_FRAME_HEIGHT];
+static lv_image_dsc_t frame_image = {
+    .header = {.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_I8,
+               .w = KUROCAT_FRAME_WIDTH, .h = KUROCAT_FRAME_HEIGHT,
+               .stride = KUROCAT_FRAME_WIDTH},
+    .data_size = sizeof(frame_data), .data = frame_data,
+};
+/* Stream one RGBA scanline to LVGL, avoiding a full 140 KB I8-to-RGBA allocation
+ * on the receiver's 48 KB LVGL heap. The indexed playback buffer stays bounded. */
+static lv_image_decoder_t *frame_decoder;
+static LV_ATTRIBUTE_MEM_ALIGN uint8_t scanline[KUROCAT_FRAME_WIDTH * 4];
+static lv_draw_buf_t scanline_buffer;
+static lv_result_t frame_info(lv_image_decoder_t *decoder, lv_image_decoder_dsc_t *dsc,
+                              lv_image_header_t *header) {
+    (void)decoder;
+    if (dsc->src != &frame_image) return LV_RESULT_INVALID;
+    *header = frame_image.header;
+    header->cf = LV_COLOR_FORMAT_ARGB8888;
+    header->stride = KUROCAT_FRAME_WIDTH * 4;
+    return LV_RESULT_OK;
 }
-static void stroke(lv_layer_t *layer, int x, int y, int end_x, int end_y,
-                   uint32_t color, int width) {
-    lv_draw_line_dsc_t style;
-    lv_draw_line_dsc_init(&style);
-    style.p1 = (lv_point_precise_t){x, y};
-    style.p2 = (lv_point_precise_t){end_x, end_y};
-    style.color = lv_color_hex(color);
-    style.width = width;
-    style.opa = LV_OPA_COVER;
-    style.round_start = style.round_end = true;
-    lv_draw_line(layer, &style);
+static lv_result_t frame_open(lv_image_decoder_t *decoder, lv_image_decoder_dsc_t *dsc) {
+    (void)decoder;
+    if (dsc->src != &frame_image) return LV_RESULT_INVALID;
+    dsc->args.no_cache = true;
+    dsc->decoded = NULL;
+    return LV_RESULT_OK;
 }
-static void ear(lv_layer_t *layer, int x, bool right) {
-    lv_draw_triangle_dsc_t style;
-    lv_draw_triangle_dsc_init(&style);
-    style.p[0] = (lv_point_precise_t){x, 79};
-    style.p[1] = (lv_point_precise_t){x + (right ? 28 : 4), 47};
-    style.p[2] = (lv_point_precise_t){x + 32, 83};
-    style.bg_color = lv_color_hex(FUR);
-    style.bg_opa = LV_OPA_COVER;
-    lv_draw_triangle(layer, &style);
-}
-static void draw_cat(lv_event_t *event) {
-    lv_layer_t *layer = lv_event_get_layer(event);
-    /* A dark silhouette, upright ears and chartreuse eyes follow the original skin. */
-    rectangle(layer, 54, 157, 173, 15, 0x181D24, 8);
-    stroke(layer, 194, 137, 219, 128, FUR, 12);
-    stroke(layer, 219, 128, 228, 111, FUR, 10);
-    rectangle(layer, 83, 91, 116, 75, FUR, 38);
-    ear(layer, 83, false);
-    ear(layer, 165, true);
-    rectangle(layer, 79, 62, 123, 79, FUR, 32);
-    rectangle(layer, 94, 86, 30, 20, LIME, 10);
-    rectangle(layer, 157, 86, 30, 20, LIME, 10);
-    rectangle(layer, 107, 87, 5, 18, 0x0E0E10, 2);
-    rectangle(layer, 170, 87, 5, 18, 0x0E0E10, 2);
-    for (int i = 0; i < 3; i++) {
-        stroke(layer, 92, 111 + i * 4, 77, 112 + i * 5, 0x777B82, 1);
-        stroke(layer, 187, 111 + i * 4, 202, 112 + i * 5, 0x777B82, 1);
+static lv_result_t frame_area(lv_image_decoder_t *decoder, lv_image_decoder_dsc_t *dsc,
+                              const lv_area_t *full, lv_area_t *area) {
+    (void)decoder;
+    if (area->y1 == LV_COORD_MIN) { *area = *full; area->y2 = area->y1; }
+    else { area->y1++; area->y2++; }
+    if (area->y1 > full->y2) return LV_RESULT_INVALID;
+    int width = lv_area_get_width(area);
+    if (area->x1 < 0 || area->y1 < 0 || area->x2 >= KUROCAT_FRAME_WIDTH ||
+        area->y2 >= KUROCAT_FRAME_HEIGHT) return LV_RESULT_INVALID;
+    for (int x = 0; x < width; x++) {
+        unsigned index = frame_data[1024 + area->y1 * KUROCAT_FRAME_WIDTH + area->x1 + x];
+        memcpy(scanline + x * 4, kurocat_palette + index * 4, 4);
     }
-    /* Keyboard and palm positions are decorative; there are no invented key labels. */
-    rectangle(layer, 48, 155, 184, 26, 0x0D1116, 6);
-    rectangle(layer, 51, 157, 178, 20, 0x34404A, 4);
-    for (int row = 0; row < 2; row++) {
-        for (int col = 0; col < 14; col++) {
-            uint32_t color = live && wpm && col == (phase ? 10 : 3) ? LIME : 0x65717A;
-            rectangle(layer, 57 + col * 12, 160 + row * 7, 9, 4, color, 1);
+    if (lv_draw_buf_init(&scanline_buffer, width, 1, LV_COLOR_FORMAT_ARGB8888,
+                         width * 4, scanline, sizeof(scanline)) != LV_RESULT_OK)
+        return LV_RESULT_INVALID;
+    dsc->decoded = &scanline_buffer;
+    return LV_RESULT_OK;
+}
+static unsigned displayed_frame = KUROCAT_FRAME_COUNT;
+static void show_frame(unsigned index) {
+    if (index >= KUROCAT_FRAME_COUNT || index == displayed_frame) return;
+    const struct kurocat_frame *frame = &kurocat_frames[index];
+    const uint8_t *source = frame->runs, *end = source + frame->size;
+    size_t out = 0;
+    const size_t total = KUROCAT_FRAME_WIDTH * KUROCAT_FRAME_HEIGHT;
+    uint8_t *pixels = frame_data + 1024;
+    memcpy(frame_data, kurocat_palette, 1024);
+    while (source < end && out < total) {
+        unsigned flags = *source++;
+        for (unsigned bit = 0; bit < 8 && out < total; bit++) {
+            if (flags & (1u << bit)) {
+                if (end - source < 2) return;
+                unsigned code = source[0] | ((unsigned)source[1] << 8);
+                source += 2;
+                unsigned distance = (code >> 4) + 1, count = (code & 15) + 3;
+                if ((code & 15) == 15) {
+                    if (source == end) return;
+                    count = 18 + *source++;
+                }
+                if (distance > out || count > total - out) return;
+                while (count--) { pixels[out] = pixels[out - distance] ^ kurocat_base[out - distance] ^ kurocat_base[out]; out++; }
+            } else {
+                if (source == end) return;
+                pixels[out] = *source++ ^ kurocat_base[out];
+                out++;
+            }
         }
     }
-    int left_y = live && wpm && phase == 0 ? 145 : 136;
-    int right_y = live && wpm && phase == 1 ? 145 : 136;
-    stroke(layer, 105, 127, 95, left_y, FUR, 19);
-    stroke(layer, 175, 127, 185, right_y, FUR, 19);
-    rectangle(layer, 81, left_y, 31, 17, FUR, 8);
-    rectangle(layer, 168, right_y, 31, 17, FUR, 8);
-    stroke(layer, 88, left_y + 11, 104, left_y + 11, 0x66696E, 1);
-    stroke(layer, 175, right_y + 11, 191, right_y + 11, 0x66696E, 1);
+    if (out != total) return;
+    lv_image_cache_drop(&frame_image);
+    displayed_frame = index;
+    lv_image_set_src(scene, &frame_image);
+    lv_obj_invalidate(scene);
+}
+static unsigned pose_frame(void) {
+    if (agent_state == KUROCAT_AGENT_THINKING || agent_state == KUROCAT_AGENT_WAITING)
+        return 4 + phase % 8;
+    if (agent_state == KUROCAT_AGENT_WORKING || (agent_state == KUROCAT_AGENT_IDLE && live && wpm))
+        return 12 + phase % 12;
+    if (agent_state == KUROCAT_AGENT_DONE) return 24 + (phase < 8 ? phase : 7);
+    if (agent_state == KUROCAT_AGENT_ERROR) return 32 + phase % 6;
+    return 0;
 }
 static lv_obj_t *text(int x, int y, int width, const lv_font_t *font,
                       uint32_t color, const char *value) {
@@ -101,13 +130,30 @@ static lv_obj_t *text(int x, int y, int width, const lv_font_t *font,
 }
 static void animate(lv_timer_t *timer) {
     (void)timer;
-    if (!live || !wpm) return;
+    enum kurocat_agent_state next = kurocat_agent_status_get();
+    if (next != agent_state) {
+        agent_state = next;
+        elapsed = 0;
+        phase = 0;
+        const char *labels[] = {"", "THINKING", "WORKING", "WAITING", "DONE", "ERROR"};
+        lv_label_set_text(agent_label, labels[next]);
+        lv_obj_set_style_text_color(agent_label, lv_color_hex(next == KUROCAT_AGENT_ERROR ? 0xF18C8C : LIME), 0);
+        show_frame(pose_frame());
+    }
+    bool typing = agent_state == KUROCAT_AGENT_WORKING || (agent_state == KUROCAT_AGENT_IDLE && live && wpm);
+    bool celebration = agent_state == KUROCAT_AGENT_DONE && phase < 7;
+    if (!typing && !celebration && agent_state != KUROCAT_AGENT_THINKING &&
+        agent_state != KUROCAT_AGENT_WAITING && agent_state != KUROCAT_AGENT_ERROR) {
+        show_frame(pose_frame());
+        return;
+    }
     elapsed += 50;
-    unsigned interval = 380 - (wpm > 150 ? 150 : wpm) * 2;
+    unsigned interval = typing ? (agent_state == KUROCAT_AGENT_WORKING ? 80 : 180 - (wpm > 120 ? 120 : wpm)) : 150;
+    if (celebration) interval = 150;
     if (elapsed < interval) return;
     elapsed = 0;
-    phase ^= 1;
-    lv_obj_invalidate(scene);
+    phase = (phase + 1) % 120;
+    show_frame(pose_frame());
 }
 lv_obj_t *kurocat_layout_create(lv_obj_t *parent) {
     root = lv_obj_create(parent);
@@ -116,17 +162,23 @@ lv_obj_t *kurocat_layout_create(lv_obj_t *parent) {
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_color(root, lv_color_hex(BG), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    layer_label = text(24, 17, 145, &FG_Medium_20, 0xEDF0E8, "BASE");
+    layer_label = text(24, 17, 78, &FG_Medium_20, 0xEDF0E8, "BASE");
     rate_label = text(193, 12, 62, &industrial_numeric_32, LIME, "0");
     lv_obj_set_style_text_align(rate_label, LV_TEXT_ALIGN_RIGHT, 0);
-    text(219, 48, 35, &impact_16, 0xA6AFB7, "WPM");
-    scene = lv_obj_create(root);
+    agent_label = text(105, 24, 83, &lv_font_montserrat_12, LIME, "");
+    scene = lv_image_create(root);
     lv_obj_remove_style_all(scene);
-    lv_obj_set_pos(scene, 46, 46);
-    lv_obj_set_size(scene, 188, 137);
+    lv_obj_set_pos(scene, 24, 43);
+    lv_obj_set_size(scene, KUROCAT_FRAME_WIDTH, KUROCAT_FRAME_HEIGHT);
     lv_obj_remove_flag(scene, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(scene, LV_OBJ_FLAG_USER_1);
-    lv_obj_add_event_cb(scene, draw_cat, LV_EVENT_DRAW_MAIN, NULL);
+    frame_decoder = lv_image_decoder_create();
+    lv_image_decoder_set_info_cb(frame_decoder, frame_info);
+    lv_image_decoder_set_open_cb(frame_decoder, frame_open);
+    lv_image_decoder_set_get_area_cb(frame_decoder, frame_area);
+    displayed_frame = KUROCAT_FRAME_COUNT;
+    show_frame(0);
+    text(219, 48, 35, &impact_16, 0xA6AFB7, "WPM");
     batteries[0] = text(26, 188, 103, &FG_Medium_20, 0xA6AFB7, "L --");
     batteries[1] = text(159, 188, 95, &FG_Medium_20, 0xA6AFB7, "R --");
     const char *tags[] = {"CMD", "OPT", "CTRL", "SHIFT"};
@@ -136,6 +188,7 @@ lv_obj_t *kurocat_layout_create(lv_obj_t *parent) {
     }
     initialized = false;
     phase = wpm = modifiers = 0;
+    agent_state = KUROCAT_AGENT_IDLE;
     elapsed = 0;
     live = false;
     motion_timer = lv_timer_create(animate, 50, NULL);
@@ -156,7 +209,7 @@ void kurocat_layout_update(const struct prospector_keyboard_data *data, const ch
     if (was_typing != (live && wpm)) {
         phase = 0;
         elapsed = 0;
-        lv_obj_invalidate(scene);
+        show_frame(pose_frame());
     }
     for (int i = 0; i < 2; i++) {
         unsigned level = i ? data->peripheral_battery[0] : data->battery_level;
@@ -177,5 +230,9 @@ void kurocat_layout_destroy(void) {
     if (motion_timer) lv_timer_delete(motion_timer);
     motion_timer = NULL;
     if (root) lv_obj_delete(root);
+    lv_image_cache_drop(&frame_image);
+    if (frame_decoder) lv_image_decoder_delete(frame_decoder);
+    frame_decoder = NULL;
+    displayed_frame = KUROCAT_FRAME_COUNT;
     root = scene = NULL;
 }

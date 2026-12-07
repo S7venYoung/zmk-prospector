@@ -1,73 +1,29 @@
 const { app, BrowserWindow, ipcMain, session } = require("electron");
-const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { createAgentReader } = require("./agent-status.cjs");
+const readAgentStatus = createAgentReader(path.join(os.homedir(), ".codex", "sessions"));
 
-function dayPath(date) {
-  const part = (n) => String(n).padStart(2, "0");
-  return path.join(os.homedir(), ".codex", "sessions", String(date.getFullYear()),
-    part(date.getMonth() + 1), part(date.getDate()));
-}
-
-function jsonLines(file) {
-  try {
-    return fs.readFileSync(file, "utf8").split("\n").filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
+const { Worker } = require("node:worker_threads");
+let metricsPending;
 function readMetrics() {
-  const now = new Date();
-  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-  let totalTokens = 0;
-  const today = dayPath(now);
-  if (fs.existsSync(today)) {
-    for (const name of fs.readdirSync(today).filter((x) => x.endsWith(".jsonl"))) {
-      for (const line of jsonLines(path.join(today, name))) {
-        if (!line.includes('"token_count"')) continue;
-        try {
-          const event = JSON.parse(line);
-          if ((event.timestamp || "") < midnight || event.payload?.type !== "token_count") continue;
-          const usage = event.payload?.info?.last_token_usage;
-          if (!usage) continue;
-          totalTokens += Number(usage.input_tokens || 0) + Number(usage.cache_write_input_tokens || 0)
-            + Number(usage.output_tokens || 0);
-        } catch {}
-      }
-    }
+  if (!metricsPending) {
+    metricsPending = new Promise((resolve, reject) => {
+      const worker = new Worker(path.join(__dirname, "metrics-worker.cjs"));
+      worker.once("message", resolve);
+      worker.once("error", reject);
+      worker.once("exit", code => { if (code) reject(new Error(`Metrics worker exited (${code})`)); });
+    }).finally(() => { metricsPending = undefined; });
   }
-
-  let newest = "";
-  let usedPercent = null;
-  for (let back = 0; back < 4; back++) {
-    const date = new Date(now);
-    date.setDate(date.getDate() - back);
-    const dir = dayPath(date);
-    if (!fs.existsSync(dir)) continue;
-    for (const name of fs.readdirSync(dir).filter((x) => x.endsWith(".jsonl"))) {
-      for (const line of jsonLines(path.join(dir, name))) {
-        if (!line.includes('"used_percent"')) continue;
-        try {
-          const event = JSON.parse(line);
-          const used = event.payload?.rate_limits?.primary?.used_percent;
-          if (typeof used === "number" && (event.timestamp || "") > newest) {
-            newest = event.timestamp;
-            usedPercent = Math.max(0, Math.min(100, Math.round(used)));
-          }
-        } catch {}
-      }
-    }
-  }
-  return { usedPercent, totalTokens, updatedAt: Math.floor(Date.now() / 1000) };
+  return metricsPending;
 }
 
 function createWindow() {
   const win = new BrowserWindow({
     width: 460,
-    height: 560,
+    height: 800,
     minWidth: 420,
-    minHeight: 500,
+    minHeight: 640,
     title: "Prospector Codex",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true }
   });
@@ -86,6 +42,7 @@ app.whenReady().then(() => {
     callback((usb || named || safe)?.portId || "");
   });
   ipcMain.handle("codex:metrics", () => readMetrics());
+  ipcMain.handle("codex:agent-status", () => readAgentStatus());
   createWindow();
 });
 
