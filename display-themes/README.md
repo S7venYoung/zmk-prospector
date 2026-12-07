@@ -1,6 +1,6 @@
 # Prospector Display Themes
 
-可单独引用的十二主题 ZMK 模块：FIELD、OPERATOR、RADII、YADS、INDUSTRIAL、SEGMENT、ORBIT、SPLIT、MONO、TAPE、BLUEPRINT、TERMINAL。
+可单独引用的十三主题 ZMK 模块：FIELD、OPERATOR、RADII、YADS、INDUSTRIAL、SEGMENT、ORBIT、SPLIT、MONO、TAPE、BLUEPRINT、TERMINAL。
 目标画布为 **280×240 横屏**，前景避让 **R43 + 2 px** 圆角安全区。
 
 ![九个主题](docs/themes.png)
@@ -71,7 +71,7 @@ DYA Studio → Settings → `dongle_display_settings`：
 
 | 设置 | 值 |
 | --- | --- |
-| `display_theme` | 0 FIELD / 1 OPERATOR / 2 RADII / 3 YADS / 4 INDUSTRIAL / 5 SEGMENT / 6 ORBIT / 7 SPLIT / 8 MONO / 9 TAPE / 10 BLUEPRINT / 11 TERMINAL |
+| `display_theme` | 0 FIELD / 1 OPERATOR / 2 RADII / 3 YADS / 4 INDUSTRIAL / 5 SEGMENT / 6 ORBIT / 7 SPLIT / 8 MONO / 9 TAPE / 10 BLUEPRINT / 11 TERMINAL / 12 KUROCAT |
 | `display_palette` | 0–3，仅 FIELD/OPERATOR/RADII 使用 |
 | `display_brightness` | 1–100，沿用 ms2 PWM 反向逻辑 |
 | `left_hand_slot` / `right_hand_slot` | 0 或 1，必须不同 |
@@ -171,3 +171,13 @@ The existing 10µs inverted PWM backlight configuration is retained.
 The tape window scrolls and the hub teeth rotate on three local LVGL drawing surfaces, at an 80ms timer period. The battery numerals and outer battery sectors remain stationary. Received WPM controls drive speed; acceleration is eased, and both zero WPM and source loss remove drive while retaining momentum. Source-history reset preserves that momentum. Motion damps to rest in approximately three seconds at the 42-WPM host fixture, and resting surfaces stop invalidating. Theme teardown deletes the timer.
 
 The host motion check covers unchanged numeral pixels, local flush bounds (maximum 9024 pixels/frame), coast-to-stop, disconnect with history reset, idle redraw suppression and timer cleanup. These are host results; panel frame timing remains unmeasured.
+
+## KUROCAT (theme 13)
+
+DYA `display_theme=12` selects KUROCAT (internal layout ID 13). The previous theme values keep their meanings.
+
+Native LVGL 2D adaptation of qianyiai/KuroCat, black skin palette and character cues from `src/builtinCats.ts` and `src/catEngine.ts`, upstream commit `d4b771a067f90527e1e6e6819227a2b091cc6dbc`. The original MIT notice is retained in `artwork/KuroCat-LICENSE`.
+
+Received WPM drives alternating paw motion and a decorative keyboard highlight. This is a typing-activity animation, not individual key event reconstruction. Layer name, left/right battery values and modifiers use the existing device data. Animation redraws only the cat/keyboard scene and stops when WPM is zero or data is unavailable.
+
+![KUROCAT native LVGL preview](docs/kurocat.png)

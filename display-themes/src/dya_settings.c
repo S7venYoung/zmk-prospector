@@ -33,7 +33,7 @@ ZMK_RPC_CUSTOM_SUBSYSTEM(dongle_display_settings, &display_meta, unused_rpc);
         ZMK_CUSTOM_SETTING_VALUE_INT32(initial), ZMK_CUSTOM_SETTING_CONFIDENTIALITY_RPC_PUBLIC, \
         ZMK_CUSTOM_SETTING_PERMISSION_UNSECURE, ZMK_CUSTOM_SETTING_PERMISSION_SECURE, \
         ZMK_CUSTOM_SETTING_RANGE_INT32(lo, hi))
-DISPLAY_SETTING(display_theme, 0, 0, 11);
+DISPLAY_SETTING(display_theme, 0, 0, 12);
 DISPLAY_SETTING(display_palette, 0, 0, 3);
 DISPLAY_SETTING(display_brightness, 60, 1, 100);
 DISPLAY_SETTING(left_hand_slot, 0, 0, 1);
@@ -69,7 +69,7 @@ static void apply(lv_timer_t *timer) {
     if (!atomic_cas(&dirty, 1, 0)) return;
     int32_t theme = read_value(&display_theme, 0);
     int32_t palette = read_value(&display_palette, 0);
-    if (theme < 0 || theme > 11 || palette < 0 || palette > 3) return;
+    if (theme < 0 || theme > 12 || palette < 0 || palette > 3) return;
     prospector_layouts_set_style((prospector_layout_t)(theme + 1));
     uint8_t current = theme == 0 ? field_layout_get_palette() : theme == 1
         ? operator_layout_get_palette() : theme == 2 ? radii_layout_get_palette() : 0;
@@ -144,7 +144,7 @@ static void save_touch(struct k_work *work) {
 static K_WORK_DELAYABLE_DEFINE(touch_save, save_touch);
 int prospector_dya_gesture(int theme_step, int brightness_step) {
     const struct zmk_custom_setting *setting = theme_step ? &display_theme : &display_brightness;
-    int value = theme_step ? (read_value(setting, 0) + theme_step + 12) % 12
+    int value = theme_step ? (read_value(setting, 0) + theme_step + 13) % 13
         : CLAMP(read_value(setting, 60) + brightness_step, 1, 100);
     int err = zmk_custom_setting_set_int32(setting, value, ZMK_CUSTOM_SETTING_WRITE_MODE_MEMORY);
     if (!err) {
