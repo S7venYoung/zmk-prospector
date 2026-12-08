@@ -19,7 +19,7 @@ static lv_timer_t *motion_timer;
 static enum kurocat_agent_state agent_state;
 static uint8_t wpm, phase;
 static bool live, light;
-static uint32_t elapsed, quota_elapsed;
+static uint32_t elapsed, quota_checked_at;
 
 /* The source engine renders offline at 2x; firmware decodes only one indexed frame.
  * This preserves the original curves, keyboard legends and antialiasing without a JS runtime. */
@@ -236,8 +236,7 @@ static void refresh_quota(void) {
 }
 static void animate(lv_timer_t *timer) {
     (void)timer;
-    quota_elapsed+=50;
-    if(quota_elapsed>=1000){quota_elapsed=0;refresh_quota();}
+    if(lv_tick_elaps(quota_checked_at)>=1000){quota_checked_at=lv_tick_get();refresh_quota();}
     enum kurocat_agent_state next=kurocat_agent_status_get();
     if(next!=agent_state) {
         agent_state=next;elapsed=0;phase=0;
@@ -254,7 +253,7 @@ static void animate(lv_timer_t *timer) {
     elapsed=0;phase=(phase+1)%120;show_frame(pose_frame());lv_obj_invalidate(monitor_surface);
 }
 lv_obj_t *kurocat_layout_create(lv_obj_t *parent, bool daylight) {
-    light=daylight;phase=wpm=0;live=false;elapsed=quota_elapsed=0;agent_state=kurocat_agent_status_get();
+    light=daylight;phase=wpm=0;live=false;elapsed=0;quota_checked_at=lv_tick_get();agent_state=kurocat_agent_status_get();
     root=lv_obj_create(parent);lv_obj_remove_style_all(root);lv_obj_set_size(root,280,240);
     lv_obj_remove_flag(root,LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_color(root,lv_color_hex(light?0xF8F4E8:0x20252D),0);
