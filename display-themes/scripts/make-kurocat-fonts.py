@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 root=Path(__file__).resolve().parents[1]
 source=root/'fonts/source/NotoSansSC-kurocat.ttf'
-text='工作中思考出现错误等待确认任务完成空闲小时剩余天重置未连接0123456789%:- •'
+text='工作中思考出现错误等待确认任务完成空闲小时剩余天重置未连接更新晴阴雨雪雾雷°0123456789%:- •'
 lines=['/* SPDX-License-Identifier: OFL-1.1',' * Noto Sans SC subset; see fonts/source/NotoSansSC-OFL.txt. */','#include <lvgl.h>']
 for name,size,height,baseline,chars in [('kurocat_text_9',9,12,2,text),('kurocat_text_12',12,16,3,text),('kurocat_digits_20',20,24,4,'0123456789-')]:
  font=ImageFont.truetype(str(source),size*3);points=sorted(set(map(ord,chars)));bitmap=[];descs=[(0,0,0,0,0,0)]

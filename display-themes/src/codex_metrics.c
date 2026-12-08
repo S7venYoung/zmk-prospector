@@ -35,3 +35,20 @@ struct zmk_codex_metrics zmk_codex_metrics_get(void) {
     }
     k_mutex_unlock(&codex_metrics_mutex);return result;
 }
+
+static struct prospector_weather weather;
+static uint32_t weather_received_at, weather_age;
+int prospector_weather_update(uint32_t kind, uint32_t temperature_offset, bool is_day, uint32_t age_seconds) {
+    if (kind > 6 || temperature_offset < 200 || temperature_offset > 1600 || age_seconds > 604800) return -EINVAL;
+    k_mutex_lock(&codex_metrics_mutex, K_FOREVER);
+    weather=(struct prospector_weather){.present=kind!=0,.kind=kind,.is_day=is_day,
+        .temperature_deci_c=(int16_t)((int)temperature_offset-1000)};
+    weather_received_at=k_uptime_get_32();weather_age=age_seconds;
+    k_mutex_unlock(&codex_metrics_mutex);return 0;
+}
+struct prospector_weather prospector_weather_get(void) {
+    k_mutex_lock(&codex_metrics_mutex,K_FOREVER);
+    struct prospector_weather result=weather;
+    result.stale=weather_age+(uint32_t)(k_uptime_get_32()-weather_received_at)/1000>=3600;
+    k_mutex_unlock(&codex_metrics_mutex);return result;
+}

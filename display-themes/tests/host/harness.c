@@ -338,6 +338,14 @@ int main(int argc,char **argv) {
     assert(flush_count==expired);
     lv_screen_load(parking_screen);prospector_layouts_destroy();lv_obj_delete(cat_screen);
     lv_tick_inc(100);host_ticks+=100;lv_timer_handler();lv_refr_now(d);
+    assert(prospector_weather_update(7,1000,true,0)<0);
+    assert(prospector_weather_update(4,199,true,0)<0);
+    assert(prospector_weather_update(4,930,false,3500)==0);
+    assert(prospector_weather_get().temperature_deci_c==-70);
+    assert(!prospector_weather_get().stale);
+    host_ticks+=100000;assert(prospector_weather_get().stale);
+    assert(prospector_weather_update(0,1000,true,0)==0);
+    assert(!prospector_weather_get().present);
     printf("KUROCAT motion, idle redraw suppression and teardown passed\n");
     /* Reference fixtures only: dark/day studio use the same live data source. */
     for(int mode=0;mode<2;mode++) {
@@ -443,6 +451,19 @@ int main(int argc,char **argv) {
     lv_obj_t *dya_screen=lv_obj_create(NULL);lv_obj_remove_style_all(dya_screen);
     lv_obj_set_size(dya_screen,280,240);prospector_layouts_init(dya_screen);test_dya_contract();
     prospector_layouts_destroy();lv_obj_delete(dya_screen);
+    for(int mode=0;mode<2;mode++) {
+        for(unsigned kind=1;kind<=6;kind++) {
+            assert(prospector_weather_update(kind,kind==4?930:1180,mode==1,0)==0);
+            lv_obj_t *room=kurocat_layout_create(lv_screen_active(),mode==1);
+            for(int n=0;n<25;n++){host_ticks+=50;lv_tick_inc(50);lv_timer_handler();}
+            lv_obj_update_layout(room);text_count=0;inspect(room,"weather-window");check_overlaps("weather-window");
+            if(argc>1){char path[1024];snprintf(path,sizeof(path),"%s/weather-%d-%u.ppm",argv[1],mode,kind);FILE*f=fopen(path,"wb");assert(f);fprintf(f,"P6\n280 240\n255\n");fwrite(frame,1,sizeof(frame),f);fclose(f);}
+            kurocat_layout_destroy();
+        }
+    }
+    assert(prospector_weather_update(0,1000,true,0)==0);
+
+
     printf("336 layout states checked; %d foreground rectangles; unsafe: %d; clipped: %d; overlapping: %d\n",inspected,failures,clipping_failures,overlap_failures);
     return failures||clipping_failures||overlap_failures?1:0;
 }

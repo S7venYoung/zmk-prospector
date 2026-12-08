@@ -1,5 +1,6 @@
 /* Host codec check for the existing native companion channel. */
 #include <assert.h>
+#include <string.h>
 #include <pb_encode.h>
 #include "codex_metrics_rpc.c"
 uint32_t host_ticks;
@@ -27,5 +28,13 @@ int main(void) {
     host_ticks=0xfffffff0;assert(zmk_codex_metrics_update(28,59,138,280800)==0);
     host_ticks=2000;current=zmk_codex_metrics_get();assert(current.reset_seconds==8278&&current.week_reset_seconds==280798);
     host_ticks=90000;assert(!zmk_codex_metrics_get().valid);
+    uint8_t weather_packet[]={18,9,8,4,16,162,7,24,0,32,0};
+    packet.payload.size=sizeof(weather_packet);memcpy(packet.payload.bytes,weather_packet,sizeof(weather_packet));
+    assert(metrics_request(&packet,&response)&&test_response.status.ok);
+    assert(prospector_weather_get().kind==4&&prospector_weather_get().temperature_deci_c==-70);
+    host_ticks+=3600000;assert(prospector_weather_get().stale);
+    weather_packet[3]=9;memcpy(packet.payload.bytes,weather_packet,sizeof(weather_packet));
+    assert(metrics_request(&packet,&response)&&!test_response.status.ok);
+    assert(prospector_weather_get().kind==4);
     return 0;
 }

@@ -206,3 +206,18 @@ Build/flash validation is separate from native LVGL host rendering and codec che
 
 ![KuroCat Night](docs/kurocat.png)
 ![KuroCat Day](docs/kurocat-day.png)
+
+### Weather window (themes 13 / 14)
+
+The native Prospector companion can send local weather through the existing
+`s7venyoung__codex_metrics` subsystem with `Request.set_weather` (field 2).
+This message is independent of quota availability. Weather is volatile and never
+changes DYA settings. It carries category, temperature in tenths of Celsius +1000,
+local day/night, and observation age. The receiver advances age using uptime and
+marks data stale after one hour; stale precipitation stops animating. Turning
+weather off sends kind 0, restoring the theme's default window. Older firmware
+rejects the new message; quota and AI messages remain unchanged.
+
+The companion queries Open-Meteo every 15 minutes for the explicitly selected
+city, retries network failures after 60 seconds, and resends cached observations
+every 30 seconds for reconnects. Weather data: Open-Meteo, CC BY 4.0.

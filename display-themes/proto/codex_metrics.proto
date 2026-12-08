@@ -9,6 +9,13 @@ message Metrics {
   optional uint32 week_used_percent = 5 [default = 255];
   optional uint32 week_reset_seconds = 6;
 }
-message Request { oneof request_type { Metrics set_metrics = 1; } }
+// kind: 0 disabled, 1 clear, 2 cloud, 3 rain, 4 snow, 5 fog, 6 thunder.
+message Weather {
+  required uint32 kind = 1;
+  required uint32 temperature_offset = 2; // Celsius * 10 + 1000
+  required bool is_day = 3;
+  required uint32 age_seconds = 4; // Age of provider observation, not fetch time
+}
+message Request { oneof request_type { Metrics set_metrics = 1; Weather set_weather = 2; } }
 message Status { required bool ok = 1; }
 message Response { optional Status status = 1; }
