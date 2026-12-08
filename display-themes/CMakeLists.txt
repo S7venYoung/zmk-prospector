@@ -39,6 +39,7 @@ if(CONFIG_ZMK_PROSPECTOR_DYA_SETTINGS)
   set(NANOPB_GENERATE_CPP_APPEND_PATH TRUE)
   set(NANOPB_GENERATE_CPP_STANDALONE OFF)
   zephyr_library_named(prospector_agent_proto)
+  target_include_directories(${ZEPHYR_CURRENT_LIBRARY} PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
   nanopb_generate_cpp(agent_proto_sources agent_proto_headers RELPATH ${CMAKE_CURRENT_SOURCE_DIR}
       proto/prospector_agent.proto)
   target_sources(${ZEPHYR_CURRENT_LIBRARY} PRIVATE ${agent_proto_sources} ${agent_proto_headers})
