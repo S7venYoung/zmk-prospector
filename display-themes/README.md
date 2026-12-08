@@ -71,7 +71,7 @@ DYA Studio → Settings → `dongle_display_settings`：
 
 | 设置 | 值 |
 | --- | --- |
-| `display_theme` | 0 FIELD / 1 OPERATOR / 2 RADII / 3 YADS / 4 INDUSTRIAL / 5 SEGMENT / 6 ORBIT / 7 SPLIT / 8 MONO / 9 TAPE / 10 BLUEPRINT / 11 TERMINAL / 12 KUROCAT |
+| `display_theme` | 0 FIELD / 1 OPERATOR / 2 RADII / 3 YADS / 4 INDUSTRIAL / 5 SEGMENT / 6 ORBIT / 7 SPLIT / 8 MONO / 9 TAPE / 10 BLUEPRINT / 11 TERMINAL / 12 KUROCAT NIGHT / 13 KUROCAT DAY |
 | `display_palette` | 0–3，仅 FIELD/OPERATOR/RADII 使用 |
 | `display_brightness` | 1–100，沿用 ms2 PWM 反向逻辑 |
 | `left_hand_slot` / `right_hand_slot` | 0 或 1，必须不同 |
@@ -172,32 +172,37 @@ The tape window scrolls and the hub teeth rotate on three local LVGL drawing sur
 
 The host motion check covers unchanged numeral pixels, local flush bounds (maximum 9024 pixels/frame), coast-to-stop, disconnect with history reset, idle redraw suppression and timer cleanup. These are host results; panel frame timing remains unmeasured.
 
-## KUROCAT (theme 13)
+## KUROCAT Studio (themes 13 and 14)
 
-DYA `display_theme=12` selects KUROCAT (internal layout ID 13). The previous theme values keep their meanings.
+DYA `display_theme=12` selects **KuroCat Night**; `display_theme=13` selects
+**KuroCat Day**. The original theme values 0–11 keep their meanings.
+Both use the original qianyiai/KuroCat black 2D cat and keyboard poses, rendered
+at 2x then resampled to a transparent 160×136 indexed sprite. Original MIT notice
+is retained in `artwork/KuroCat-LICENSE`. The room backdrop is native LVGL drawing:
+night window/moon or sunny window, state monitor, shelf/plant, wood desk and cup.
+Chinese labels use a compact OFL Noto Sans SC subset; the font source and license
+are in `fonts/source/`, and `scripts/make-kurocat-fonts.py` reproduces the bitmap font.
 
-Native LVGL 2D adaptation of qianyiai/KuroCat, black skin palette and character cues from `src/builtinCats.ts` and `src/catEngine.ts`, upstream commit `d4b771a067f90527e1e6e6819227a2b091cc6dbc`. The original MIT notice is retained in `artwork/KuroCat-LICENSE`.
+AI state continues over `s7venyoung__agent_status`; thinking/waiting, typing,
+happy and cross expressions reuse the original engine poses. Work follows either
+AI activity or real received WPM, while the header always reports the AI state.
+Zero WPM and idle AI stop pose redraws. Disconnect expiry still returns to normal WPM behavior.
 
-The cat and keyboard use 38 poses rendered from the original 2D engine at 2x resolution,
-then uniformly scaled with Lanczos antialiasing to the display scene. Original body curves,
-eyes, tail, mouse and keyboard legends are retained; this is not a geometric redraw.
-The 128-color atlas is preserved in `artwork/kurocat-frames.png`. Lossless XOR/LZSS packing
-uses 147,472 bytes for the base and animation streams plus a 1,024-byte palette; playback
-uses one 36,056-byte indexed frame buffer and a 928-byte scanline. A theme-specific
-streaming decoder avoids allocating a full RGBA image on the 48 KB LVGL heap. Actual firmware memory/link fit still needs a target build.
+The bottom cards bind to the existing native companion channel
+`s7venyoung__codex_metrics`: 5-hour/7-day remaining quota and real reset countdowns.
+They replace the previous theme's layer/WPM/battery/modifier rows, as in the references.
+No fabricated defaults are displayed. Unknown or stale quota/reset values show `--`;
+zero remains a real zero and 100% fits without ellipsis. Data expires after 90 seconds.
+The existing one-wrapper Request/set_metrics wire format is retained. Fields 1–5
+match the companion; optional field 6 forwards the already-read official secondary
+window reset as remaining seconds. Old companion versions leave weekly reset unknown;
+old firmware ignores that added field. No new quota subsystem, credential or API query is added.
 
-Received WPM drives the original typing poses. The existing Prospector Codex Bridge can
-also send thinking, working, waiting, done and error via `s7venyoung__agent_status`.
-Thinking/waiting use the original curious pose, work uses original simulated key presses,
-done uses the original happy expression and error uses the original cross expression.
-These are the original 2D motions, not the upstream 3D renderer. Real WPM is never replaced
-with invented AI WPM. Status expires after six seconds without a bridge heartbeat.
-In idle mode the original WPM animation remains; zero WPM stops frame redraws.
-Layer, batteries and modifiers retain their device data.
+The two themes share all 38 transparent animation poses: 85,747 bytes of base and
+compressed streams plus the 1,024-byte palette. Playback uses a 22,784-byte indexed
+buffer and a 640-byte streaming scanline, avoiding a full RGBA heap allocation.
+See `scripts/render-kurocat-frames.cjs` and `scripts/pack-kurocat-frames.py` for regeneration.
+Build/flash validation is separate from native LVGL host rendering and codec checks.
 
-Regenerate exported PNG poses using `scripts/render-kurocat-frames.cjs UPSTREAM OUTPUT`
-with esbuild/playwright available to Node, then run `scripts/pack-kurocat-frames.py OUTPUT`
-with Pillow. The renderer disables audio and uses deterministic time/randomness. Running
-the packer without arguments regenerates C assets from the tracked atlas.
-
-![KUROCAT native LVGL preview](docs/kurocat.png)
+![KuroCat Night](docs/kurocat.png)
+![KuroCat Day](docs/kurocat-day.png)

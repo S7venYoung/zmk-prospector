@@ -16,6 +16,8 @@
 #include "concept_layouts.h"
 #include "kurocat_layout.h"
 #include "agent_status.h"
+#include "codex_metrics.h"
+LV_FONT_DECLARE(kurocat_digits_20);
 #include "fonts_carrefinho.h"
 
 uint32_t host_ticks;
@@ -191,17 +193,17 @@ int main(int argc,char **argv) {
     lv_obj_t *cycle_screen=lv_obj_create(NULL);lv_obj_remove_style_all(cycle_screen);
     lv_obj_set_size(cycle_screen,280,240);prospector_layouts_init(cycle_screen);
     prospector_layouts_set_style(PROSPECTOR_LAYOUT_FIELD);
-    for(int n=0;n<65;n++) {
-        int expected=(n%13)+1;assert(prospector_layouts_get_style()==expected);
+    for(int n=0;n<70;n++) {
+        int expected=(n%14)+1;assert(prospector_layouts_get_style()==expected);
         prospector_layouts_next();
     }
-    for(int n=0;n<65;n++) {
-        prospector_layouts_prev();int expected=13-(n%13);
+    for(int n=0;n<70;n++) {
+        prospector_layouts_prev();int expected=14-(n%14);
         assert(prospector_layouts_get_style()==expected);
     }
     prospector_layouts_destroy();lv_obj_delete(cycle_screen);
-    const char *names[]={"field","operator","radii","yads","industrial","segment","orbit","split","mono","tape","blueprint","terminal","kurocat"};
-    for(int style=1;style<=13;style++) {
+    const char *names[]={"field","operator","radii","yads","industrial","segment","orbit","split","mono","tape","blueprint","terminal","kurocat","kurocat-light"};
+    for(int style=1;style<=14;style++) {
         lv_obj_t *screen=lv_obj_create(NULL);lv_obj_remove_style_all(screen);
         lv_obj_set_size(screen,280,240);lv_obj_set_style_bg_opa(screen,255,0);
         lv_obj_set_style_bg_color(screen,lv_color_black(),0);lv_screen_load(screen);
@@ -229,14 +231,14 @@ int main(int argc,char **argv) {
                     if(style==6)segment_layout_update(&data,"VERY_LONG_LAYER_NAME");
                     if(style>=7&&style<=9)dashboard_layout_update(&data,"VERY_LONG_LAYER_NAME");
                     if(style>=10&&style<=12)concept_layout_update(&data,"VERY_LONG_LAYER_NAME");
-                    if(style==13)kurocat_layout_update(&data,"VERY_LONG_LAYER_NAME");
+                    if(style>=13)kurocat_layout_update(&data,"VERY_LONG_LAYER_NAME");
                     /* Palette changes must preserve the full DYA layer name. */
                     for(int repeat=0;repeat<4;repeat++)prospector_layouts_cycle_palette();
                 }
                 for(int t=0;t<5;t++){host_ticks+=100;lv_tick_inc(100);lv_timer_handler();}
                 lv_obj_update_layout(screen);text_count=0;inspect(screen,names[style-1]);check_overlaps(names[style-1]);
                 if(style>=5&&style<=12)assert(verify_connection_icon(screen,data.usb_connected?LV_SYMBOL_USB:data.ble_connected?LV_SYMBOL_BLUETOOTH:LV_SYMBOL_CLOSE)==(style==10?0:1));
-                if(style>=5)assert(verify_modifiers(screen,data.modifier_flags,style)==4);
+                if(style>=5&&style<=12)assert(verify_modifiers(screen,data.modifier_flags,style)==4);
                 if(style==7) {
                     lv_obj_t *dash=lv_obj_get_child(screen,0);int gauges=0;
                     for(uint32_t k=0;k<lv_obj_get_child_count(dash);k++) {
@@ -283,6 +285,20 @@ int main(int argc,char **argv) {
         lv_screen_load(parking_screen);
         prospector_layouts_destroy();lv_obj_delete(screen);
     }
+    assert(lv_text_get_width("100",3,&kurocat_digits_20,0)<=39);
+    /* Existing quota channel: real 0/100, invalid input, expiry and clock wrap. */
+    assert(zmk_codex_metrics_update(101,59,138,280800)<0);
+    assert(zmk_codex_metrics_update(28,101,138,280800)<0);
+    assert(zmk_codex_metrics_update(0,100,0,0)==0);
+    struct zmk_codex_metrics quotas=zmk_codex_metrics_get();
+    assert(quotas.valid&&quotas.five_hour_used_percent==0&&quotas.week_used_percent==100);
+    assert(quotas.reset_seconds<0&&quotas.week_reset_seconds<0);
+    assert(zmk_codex_metrics_update(255,255,0,0)==0);
+    quotas=zmk_codex_metrics_get();assert(quotas.five_hour_used_percent<0&&quotas.week_used_percent<0);
+    assert(zmk_codex_metrics_update(28,59,138,280800)==0);
+    host_ticks+=2000;quotas=zmk_codex_metrics_get();assert(quotas.reset_seconds==8278&&quotas.week_reset_seconds==280798);
+    host_ticks+=90000;assert(!zmk_codex_metrics_get().valid);
+    assert(zmk_codex_metrics_update(28,59,138,280800)==0);
     /* KUROCAT WPM animation must move, then stop invalidating when idle. */
     lv_obj_t *cat_screen=lv_obj_create(NULL);lv_obj_remove_style_all(cat_screen);
     lv_obj_set_size(cat_screen,280,240);lv_screen_load(cat_screen);
@@ -323,6 +339,28 @@ int main(int argc,char **argv) {
     lv_screen_load(parking_screen);prospector_layouts_destroy();lv_obj_delete(cat_screen);
     lv_tick_inc(100);host_ticks+=100;lv_timer_handler();lv_refr_now(d);
     printf("KUROCAT motion, idle redraw suppression and teardown passed\n");
+    /* Reference fixtures only: dark/day studio use the same live data source. */
+    for(int mode=0;mode<2;mode++) {
+        lv_obj_t *studio=lv_obj_create(NULL);lv_obj_remove_style_all(studio);lv_obj_set_size(studio,280,240);
+        lv_screen_load(studio);prospector_layouts_init(studio);
+        prospector_layouts_set_style(mode?PROSPECTOR_LAYOUT_KUROCAT_LIGHT:PROSPECTOR_LAYOUT_KUROCAT);
+        for(int state=KUROCAT_AGENT_THINKING;state<=KUROCAT_AGENT_ERROR;state++) {
+            assert(zmk_codex_metrics_update(28,59,138,280800)==0);
+            assert(kurocat_agent_status_set(state,6000)==0);
+            for(int k=0;k<24;k++) {
+                lv_tick_inc(50);host_ticks+=50;lv_timer_handler();lv_refr_now(d);
+                if(argc>1){char path[1024];snprintf(path,sizeof(path),"%s/studio-%d-%d-%02d.ppm",argv[1],mode,state,k);FILE*f=fopen(path,"wb");assert(f);fprintf(f,"P6\n280 240\n255\n");fwrite(frame,1,sizeof(frame),f);fclose(f);}
+            }
+            lv_obj_update_layout(studio);text_count=0;inspect(studio,"studio-quota");check_overlaps("studio-quota");
+        }
+        assert(zmk_codex_metrics_update(100,0,138,280800)==0);
+        lv_tick_inc(1000);host_ticks+=1000;lv_timer_handler();lv_refr_now(d);
+        lv_obj_update_layout(studio);text_count=0;inspect(studio,"studio-0-100");check_overlaps("studio-0-100");
+        if(argc>1){char path[1024];snprintf(path,sizeof(path),"%s/studio-%d-edge.ppm",argv[1],mode);FILE*f=fopen(path,"wb");assert(f);fprintf(f,"P6\n280 240\n255\n");fwrite(frame,1,sizeof(frame),f);fclose(f);}
+        lv_screen_load(parking_screen);prospector_layouts_destroy();lv_obj_delete(studio);
+    }
+    assert(kurocat_agent_status_set(KUROCAT_AGENT_IDLE,0)==0);
+
     /* A real 60-second sampling trace; fixture values are not production data. */
     lv_obj_t *trace_screen=lv_obj_create(NULL);lv_obj_remove_style_all(trace_screen);
     lv_obj_set_size(trace_screen,280,240);lv_screen_load(trace_screen);prospector_layouts_init(trace_screen);
@@ -405,6 +443,6 @@ int main(int argc,char **argv) {
     lv_obj_t *dya_screen=lv_obj_create(NULL);lv_obj_remove_style_all(dya_screen);
     lv_obj_set_size(dya_screen,280,240);prospector_layouts_init(dya_screen);test_dya_contract();
     prospector_layouts_destroy();lv_obj_delete(dya_screen);
-    printf("312 layout states checked; %d foreground rectangles; unsafe: %d; clipped: %d; overlapping: %d\n",inspected,failures,clipping_failures,overlap_failures);
+    printf("336 layout states checked; %d foreground rectangles; unsafe: %d; clipped: %d; overlapping: %d\n",inspected,failures,clipping_failures,overlap_failures);
     return failures||clipping_failures||overlap_failures?1:0;
 }

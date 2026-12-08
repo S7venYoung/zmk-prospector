@@ -1,0 +1,14 @@
+syntax = "proto2";
+package s7venyoung.codex_metrics;
+// Existing native companion payload: Request.set_metrics wraps these fields once.
+message Metrics {
+  optional uint32 five_hour_used_percent = 1 [default = 255];
+  optional uint32 today_total_tokens = 2;
+  optional uint32 updated_at = 3;
+  optional uint32 reset_in_minutes = 4;
+  optional uint32 week_used_percent = 5 [default = 255];
+  optional uint32 week_reset_seconds = 6;
+}
+message Request { oneof request_type { Metrics set_metrics = 1; } }
+message Status { required bool ok = 1; }
+message Response { optional Status status = 1; }

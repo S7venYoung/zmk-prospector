@@ -33,7 +33,7 @@ static bool supported(prospector_layout_t style) {
            style == PROSPECTOR_LAYOUT_RADII || style == PROSPECTOR_LAYOUT_YADS2 ||
            style == PROSPECTOR_LAYOUT_INDUSTRIAL || style == PROSPECTOR_LAYOUT_SEGMENT || style == PROSPECTOR_LAYOUT_ORBIT ||
            style == PROSPECTOR_LAYOUT_SPLIT || style == PROSPECTOR_LAYOUT_MONO || style == PROSPECTOR_LAYOUT_TAPE ||
-           style == PROSPECTOR_LAYOUT_BLUEPRINT || style == PROSPECTOR_LAYOUT_TERMINAL || style == PROSPECTOR_LAYOUT_KUROCAT;
+           style == PROSPECTOR_LAYOUT_BLUEPRINT || style == PROSPECTOR_LAYOUT_TERMINAL || style == PROSPECTOR_LAYOUT_KUROCAT || style == PROSPECTOR_LAYOUT_KUROCAT_LIGHT;
 }
 static void create_layout(void) {
     switch ((int)current_layout) {
@@ -49,7 +49,8 @@ static void create_layout(void) {
     case PROSPECTOR_LAYOUT_TAPE:
     case PROSPECTOR_LAYOUT_BLUEPRINT:
     case PROSPECTOR_LAYOUT_TERMINAL: concept_layout_create(parent_obj,current_layout); break;
-    case PROSPECTOR_LAYOUT_KUROCAT: kurocat_layout_create(parent_obj); break;
+    case PROSPECTOR_LAYOUT_KUROCAT:
+    case PROSPECTOR_LAYOUT_KUROCAT_LIGHT: kurocat_layout_create(parent_obj,current_layout==PROSPECTOR_LAYOUT_KUROCAT_LIGHT); break;
     default: break;
     }
 }
@@ -67,7 +68,8 @@ static void destroy_layout(void) {
     case PROSPECTOR_LAYOUT_TAPE:
     case PROSPECTOR_LAYOUT_BLUEPRINT:
     case PROSPECTOR_LAYOUT_TERMINAL: concept_layout_destroy(); break;
-    case PROSPECTOR_LAYOUT_KUROCAT: kurocat_layout_destroy(); break;
+    case PROSPECTOR_LAYOUT_KUROCAT:
+    case PROSPECTOR_LAYOUT_KUROCAT_LIGHT: kurocat_layout_destroy(); break;
     default: break;
     }
 }
@@ -121,7 +123,8 @@ static void paint(void) {
     case PROSPECTOR_LAYOUT_TAPE:
     case PROSPECTOR_LAYOUT_BLUEPRINT:
     case PROSPECTOR_LAYOUT_TERMINAL: concept_layout_update(&cached,name); break;
-    case PROSPECTOR_LAYOUT_KUROCAT: kurocat_layout_update(&cached,name); break;
+    case PROSPECTOR_LAYOUT_KUROCAT:
+    case PROSPECTOR_LAYOUT_KUROCAT_LIGHT: kurocat_layout_update(&cached,name); break;
     default: break;
     }
 }
@@ -168,12 +171,12 @@ void prospector_layouts_update(const struct prospector_keyboard_data *data) {
     paint();
 }
 void prospector_layouts_next(void) {
-    prospector_layouts_set_style(current_layout == PROSPECTOR_LAYOUT_KUROCAT
+    prospector_layouts_set_style(current_layout == PROSPECTOR_LAYOUT_KUROCAT_LIGHT
         ? PROSPECTOR_LAYOUT_FIELD : (prospector_layout_t)(current_layout + 1));
 }
 void prospector_layouts_prev(void) {
     prospector_layouts_set_style(current_layout == PROSPECTOR_LAYOUT_FIELD
-        ? PROSPECTOR_LAYOUT_KUROCAT : (prospector_layout_t)(current_layout - 1));
+        ? PROSPECTOR_LAYOUT_KUROCAT_LIGHT : (prospector_layout_t)(current_layout - 1));
 }
 void prospector_layouts_cycle_palette(void) {
     if (!initialized) return;
@@ -198,7 +201,8 @@ const char *prospector_layouts_get_name(prospector_layout_t style) {
     case PROSPECTOR_LAYOUT_TAPE: return "Tape";
     case PROSPECTOR_LAYOUT_BLUEPRINT: return "Blueprint";
     case PROSPECTOR_LAYOUT_TERMINAL: return "Terminal";
-    case PROSPECTOR_LAYOUT_KUROCAT: return "KuroCat";
+    case PROSPECTOR_LAYOUT_KUROCAT: return "KuroCat Night";
+    case PROSPECTOR_LAYOUT_KUROCAT_LIGHT: return "KuroCat Day";
     default: return "Classic";
     }
 }

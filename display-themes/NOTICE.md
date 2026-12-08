@@ -18,3 +18,5 @@ Existing per-file copyright and SPDX notices are retained.
 
 See PORTING.md for exact upstream source revisions. Do not remove inherited notices
 when redistributing or copying the module.
+
+KuroCat Studio Chinese glyph subset: Noto Sans SC, SIL Open Font License 1.1; see fonts/source/NotoSansSC-OFL.txt.
