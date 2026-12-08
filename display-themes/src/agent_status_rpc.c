@@ -4,6 +4,8 @@
 #include <pb_encode.h>
 #include <zmk/studio/custom.h>
 #include <prospector_agent.pb.h>
+#include <zephyr/logging/log.h>
+LOG_MODULE_REGISTER(prospector_agent_status_rpc, CONFIG_ZMK_LOG_LEVEL);
 static bool agent_request(const zmk_custom_CallRequest *request, pb_callback_t *encoded);
 static struct zmk_rpc_custom_subsystem_meta agent_meta = {
     .security = ZMK_STUDIO_RPC_HANDLER_UNSECURED,
