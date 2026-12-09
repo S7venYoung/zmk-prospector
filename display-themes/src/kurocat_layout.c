@@ -182,7 +182,11 @@ static void draw_room(lv_event_t *e) {
     draw_clock(layer);
     bool day=window_weather.present?window_weather.is_day:light;
     unsigned kind=window_weather.present?window_weather.kind:1;
-    uint32_t frame=light?0xD1BB98:0x46535C,sky=day?(kind==1?0xBFE2EC:0x9BB8C4):(kind==1?0x182833:0x273A4B);
+    uint32_t frame=light?0xCBA56F:0x46535C;
+    uint32_t sky=day?(kind==1?0xBFE2EC:0x9BB8C4):(kind==1?0x182833:0x273A4B);
+    /* Cream room uses a bright daytime window, including overcast weather.
+     * Keep actual night blue and moonlit; never replace the host day/night flag. */
+    if(light)sky=day?(kind==1?0x42ACF2:(kind==2?0x79C5F2:(kind==4?0xA8D7F2:0x91BDD9))):(kind==1?0x25456B:0x354E69);
     block(layer,22,43,57,65,frame,5); block(layer,26,47,49,57,sky,2);
     if(day) {
         block(layer,34,53,12,12,0xEEC75C,6);
@@ -195,14 +199,14 @@ static void draw_room(lv_event_t *e) {
     }
     if(kind!=1) {
         block(layer,26,47,49,40,sky,0);
-        block(layer,30,56,25,8,day?0xE4EFED:0x708390,4);
-        block(layer,37,52,12,12,day?0xE4EFED:0x708390,6);
-        block(layer,52,65,21,7,day?0xD4E1DF:0x586E80,4);
+        block(layer,30,56,25,8,day?(light?0xFFFFFF:0xE4EFED):(light?0xA1B9CD:0x708390),4);
+        block(layer,37,52,12,12,day?(light?0xFFFFFF:0xE4EFED):(light?0xA1B9CD:0x708390),6);
+        block(layer,52,65,21,7,day?(light?0xEAF6FF:0xD4E1DF):(light?0x839EB8:0x586E80),4);
     }
     const int bx[]={28,40,52,64},bh[]={12,17,10,14};
     for(int i=0;i<4;i++) {
-        block(layer,bx[i],104-bh[i],9,bh[i],light?0x9DB8A6:0x314652,0);
-        block(layer,bx[i]+3,107-bh[i],2,2,light?0xF8EDB4:0xB3AF78,0);
+        block(layer,bx[i],104-bh[i],9,bh[i],light?(day?(i%2?0xA6CBAE:0x8EB9AB):0x526C73):0x314652,0);
+        block(layer,bx[i]+3,107-bh[i],2,2,light?(day?0xEAF8FF:0xF4DB92):0xB3AF78,0);
     }
     if(!window_weather.stale && (kind==3||kind==4||kind==6)) {
         for(int i=0;i<9;i++) {
