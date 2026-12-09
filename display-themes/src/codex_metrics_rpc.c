@@ -25,5 +25,7 @@ static bool metrics_request(const zmk_custom_CallRequest *request,pb_callback_t 
         s7venyoung_codex_metrics_Weather *w=&incoming.request_type.set_weather;
         response->status.ok=prospector_weather_update(w->kind,w->temperature_offset,w->is_day,w->age_seconds)==0;
     }
+    if(decoded && incoming.which_request_type==s7venyoung_codex_metrics_Request_set_clock_tag)
+        response->status.ok=prospector_clock_update(incoming.request_type.set_clock.local_seconds)==0;
     return true;
 }

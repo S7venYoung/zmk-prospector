@@ -52,3 +52,19 @@ struct prospector_weather prospector_weather_get(void) {
     result.stale=weather_age+(uint32_t)(k_uptime_get_32()-weather_received_at)/1000>=3600;
     k_mutex_unlock(&codex_metrics_mutex);return result;
 }
+
+static bool clock_present;
+static uint32_t clock_seconds, clock_received;
+int prospector_clock_update(uint32_t seconds) {
+    if(seconds>=86400)return -EINVAL;
+    k_mutex_lock(&codex_metrics_mutex,K_FOREVER);
+    clock_present=true;clock_seconds=seconds;clock_received=k_uptime_get_32();
+    k_mutex_unlock(&codex_metrics_mutex);return 0;
+}
+void prospector_clock_get(char text[6]) {
+    k_mutex_lock(&codex_metrics_mutex,K_FOREVER);
+    uint32_t seconds=(clock_seconds+(uint32_t)(k_uptime_get_32()-clock_received)/1000)%86400;
+    if(clock_present){text[0]='0'+seconds/36000;text[1]='0'+seconds/3600%10;text[2]=':';text[3]='0'+seconds%3600/600;text[4]='0'+seconds/60%10;text[5]=0;}
+    else {text[0]=text[1]=text[3]=text[4]='-';text[2]=':';text[5]=0;}
+    k_mutex_unlock(&codex_metrics_mutex);
+}

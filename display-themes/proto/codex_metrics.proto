@@ -16,6 +16,7 @@ message Weather {
   required bool is_day = 3;
   required uint32 age_seconds = 4; // Age of provider observation, not fetch time
 }
-message Request { oneof request_type { Metrics set_metrics = 1; Weather set_weather = 2; } }
+message Clock { required uint32 local_seconds = 1; }
+message Request { oneof request_type { Metrics set_metrics = 1; Weather set_weather = 2; Clock set_clock = 3; } }
 message Status { required bool ok = 1; }
 message Response { optional Status status = 1; }

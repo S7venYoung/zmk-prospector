@@ -36,5 +36,12 @@ int main(void) {
     weather_packet[3]=9;memcpy(packet.payload.bytes,weather_packet,sizeof(weather_packet));
     assert(metrics_request(&packet,&response)&&!test_response.status.ok);
     assert(prospector_weather_get().kind==4);
+    char time[6];prospector_clock_get(time);assert(!strcmp(time,"--:--"));
+    assert(prospector_clock_update(86400)<0);
+    uint8_t clock_packet[]={26,4,8,254,162,5};
+    packet.payload.size=sizeof(clock_packet);memcpy(packet.payload.bytes,clock_packet,sizeof(clock_packet));
+    assert(metrics_request(&packet,&response)&&test_response.status.ok);
+    prospector_clock_get(time);assert(!strcmp(time,"23:59"));
+    host_ticks+=2000;prospector_clock_get(time);assert(!strcmp(time,"00:00"));
     return 0;
 }

@@ -221,3 +221,11 @@ rejects the new message; quota and AI messages remain unchanged.
 The companion queries Open-Meteo every 15 minutes for the explicitly selected
 city, retries network failures after 60 seconds, and resends cached observations
 every 30 seconds for reconnects. Weather data: Open-Meteo, CC BY 4.0.
+
+### Studio wall instruments
+
+Themes 13/14 now match the Cube temperature plaque (upper left) and seven-segment
+HH:MM clock (upper right). The companion sends local seconds since midnight via
+Request.set_clock (field 3); firmware advances it using uptime, wraps at midnight,
+and shows --:-- until first synchronization. Quota/weather messages remain
+backward-compatible. Temperature is rounded Celsius and becomes --° when stale.

@@ -19,6 +19,7 @@ static lv_timer_t *motion_timer;
 static lv_obj_t *weather_label;
 static struct prospector_weather window_weather;
 static unsigned weather_phase;
+static char clock_text[6]="--:--";
 static enum kurocat_agent_state agent_state;
 static uint8_t wpm, phase;
 static bool live, light;
@@ -142,8 +143,43 @@ static const char *status_text(void) {
     const char *names[] = {"• 空闲", "• 思考中", "• 工作中", "• 等待确认", "• 任务完成", "• 出现错误"};
     return names[agent_state];
 }
+static void draw_clock(lv_layer_t* layer) {
+    static const unsigned masks[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+    /* A B C D E F G: top, upper-right, lower-right, bottom, lower-left,
+     * upper-left, middle. Dim segments keep the electronic-clock character. */
+    static const int segments[7][4] = {{2, 0, 6, 2}, {8, 2, 2, 5}, {8, 9, 2, 5}, {2, 14, 6, 2},
+                                       {0, 9, 2, 5}, {0, 2, 2, 5}, {2, 7, 6, 2}};
+    const int positions[5] = {205, 217, 229, 237, 249};
+    const uint32_t on = 0x17191A;
+    const uint32_t off = 0xD2D5D3;
+    for (int i = 0; i < 5; i++) {
+        if (i == 2) {
+            block(layer, positions[i] + 2, 19, 2, 2, on, 0);
+            block(layer, positions[i] + 2, 25, 2, 2, on, 0);
+            continue;
+        }
+        const char digit = clock_text[i];
+        unsigned mask = digit >= '0' && digit <= '9' ? masks[digit - '0'] : 0x40;
+        for (int j = 0; j < 7; j++)
+            block(layer, positions[i] + segments[j][0], 15 + segments[j][1], segments[j][2],
+                  segments[j][3], mask & (1u << j) ? on : off, 0);
+    }
+}
 static void draw_room(lv_event_t *e) {
-    lv_layer_t *layer=lv_event_get_layer(e);
+    lv_layer_t* layer = lv_event_get_layer(e);
+    /* Wall-mounted instruments align with the window and computer below. */
+    uint32_t rim = light ? 0xC6AD86 : 0x53606A;
+    uint32_t face = light ? 0xFFFDF6 : 0x172731;
+    line(layer, 49, 4, 49, 8, rim, 1);
+    block(layer, 19, 8, 65, 29, rim, 4);
+    block(layer, 21, 10, 61, 25, face, 3);
+    block(layer, 28, 14, 5, 14, light ? 0xD8D7C7 : 0x6A7B86, 2);
+    block(layer, 29, 19, 3, 11, 0xDC7965, 1);
+    block(layer, 26, 26, 9, 7, 0xDC7965, 4);
+    line(layer, 233, 4, 233, 8, rim, 1);
+    block(layer, 200, 8, 66, 29, rim, 4);
+    block(layer, 202, 10, 62, 25, 0xE4E6E3, 3);
+    draw_clock(layer);
     bool day=window_weather.present?window_weather.is_day:light;
     unsigned kind=window_weather.present?window_weather.kind:1;
     uint32_t frame=light?0xD1BB98:0x46535C,sky=day?(kind==1?0xBFE2EC:0x9BB8C4):(kind==1?0x182833:0x273A4B);
@@ -258,18 +294,16 @@ static void refresh_weather(void) {
     struct prospector_weather next=prospector_weather_get();
     bool changed=next.present!=window_weather.present||next.stale!=window_weather.stale||next.kind!=window_weather.kind||next.is_day!=window_weather.is_day||next.temperature_deci_c!=window_weather.temperature_deci_c;
     window_weather=next;
-    char value[40]="";
-    const char *names[]={"","晴","阴","雨","雪","雾","雷雨"};
+    char value[40]="--°";
     if(next.present) {
-        if(next.stale)snprintf(value,sizeof(value),"未更新");
-        else {int t=next.temperature_deci_c;snprintf(value,sizeof(value),"%s%d° %s",t<0?"-":"",((t<0?-t:t)+5)/10,names[next.kind]);}
+        if(!next.stale){int t=next.temperature_deci_c;int rounded=((t<0?-t:t)+5)/10;snprintf(value,sizeof(value),"%s%d°",t<0&&rounded?"-":"",rounded);}
     }
     update_text(weather_label,value);
     if(changed)lv_obj_invalidate(root);
 }
 static void animate(lv_timer_t *timer) {
     (void)timer;
-    if(lv_tick_elaps(quota_checked_at)>=1000){quota_checked_at=lv_tick_get();refresh_quota();refresh_weather();}
+    if(lv_tick_elaps(quota_checked_at)>=1000){quota_checked_at=lv_tick_get();refresh_quota();refresh_weather();char clock[6];prospector_clock_get(clock);if(strcmp(clock,clock_text)){memcpy(clock_text,clock,6);lv_area_t area={202,10,264,35};lv_obj_invalidate_area(root,&area);}}
     if(window_weather.present&&!window_weather.stale&&(window_weather.kind==3||window_weather.kind==4||window_weather.kind==6)) {
         weather_phase=(weather_phase+1)%980;
         lv_area_t area={26,47,74,103};lv_obj_invalidate_area(root,&area);
@@ -305,7 +339,7 @@ lv_obj_t *kurocat_layout_create(lv_obj_t *parent, bool daylight) {
     frame_decoder=lv_image_decoder_create();lv_image_decoder_set_info_cb(frame_decoder,frame_info);
     lv_image_decoder_set_open_cb(frame_decoder,frame_open);lv_image_decoder_set_get_area_cb(frame_decoder,frame_area);
     displayed_frame=KUROCAT_FRAME_COUNT;show_frame(pose_frame());
-    agent_label=text(70,12,140,&kurocat_text_12,status_color(),status_text());
+    agent_label=text(85,12,114,&kurocat_text_12,status_color(),status_text());
     lv_obj_set_style_text_align(agent_label,LV_TEXT_ALIGN_CENTER,0);
     for(int i=0;i<2;i++) {
         int x=20+i*124;
@@ -320,7 +354,8 @@ lv_obj_t *kurocat_layout_create(lv_obj_t *parent, bool daylight) {
         lv_obj_set_style_bg_opa(bars[i],LV_OPA_COVER,0);
         lv_obj_remove_flag(bars[i],LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_CLICKABLE);
     }
-    weather_label=text(15,115,70,&kurocat_text_9,light?0x74806C:0xA8B4BF,"");
+    weather_label=text(36,14,45,&kurocat_text_12,foreground(),"--°");
+    prospector_clock_get(clock_text);
     lv_obj_set_style_text_align(weather_label,LV_TEXT_ALIGN_CENTER,0);
     refresh_weather();refresh_quota();motion_timer=lv_timer_create(animate,50,NULL);return root;
 }
