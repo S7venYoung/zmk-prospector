@@ -43,5 +43,14 @@ int main(void) {
     assert(metrics_request(&packet,&response)&&test_response.status.ok);
     prospector_clock_get(time);assert(!strcmp(time,"23:59"));
     host_ticks+=2000;prospector_clock_get(time);assert(!strcmp(time,"00:00"));
+    assert(prospector_clock_update(23*3600+50*60)==0);
+    prospector_reset_clock_get(20*60,time);assert(!strcmp(time,"00:10"));
+    prospector_reset_clock_get(3*86400+20*60,time);assert(!strcmp(time,"00:10"));
+    prospector_reset_clock_get(-1,time);assert(!strcmp(time,"--:--"));
+    assert(zmk_codex_metrics_update(28,59,138,280800)==0);
+    struct zmk_codex_metrics before=zmk_codex_metrics_get();
+    char reset_before[6];prospector_reset_clock_get(before.reset_seconds,reset_before);
+    host_ticks+=61000;before=zmk_codex_metrics_get();
+    prospector_reset_clock_get(before.reset_seconds,time);assert(!strcmp(time,reset_before));
     return 0;
 }

@@ -288,9 +288,8 @@ static void refresh_quota(void) {
         unsigned width=known?(97*(100-used[i])+50)/100:0;
         if(width){lv_obj_remove_flag(bars[i],LV_OBJ_FLAG_HIDDEN);lv_obj_set_width(bars[i],width);}
         else lv_obj_add_flag(bars[i],LV_OBJ_FLAG_HIDDEN);
-        if(!m.valid||seconds[i]<0)snprintf(value,sizeof(value),"重置 --");
-        else if(seconds[i]>=86400)snprintf(value,sizeof(value),"重置 %u天%u时",((seconds[i]+3599)/3600)/24,((seconds[i]+3599)/3600)%24);
-        else snprintf(value,sizeof(value),"重置 %02u:%02u",((seconds[i]+59)/60)/60,((seconds[i]+59)/60)%60);
+        char reset[6];prospector_reset_clock_get(m.valid?seconds[i]:-1,reset);
+        snprintf(value,sizeof(value),"重置 %s",reset);
         update_text(resets[i],value);
     }
 }

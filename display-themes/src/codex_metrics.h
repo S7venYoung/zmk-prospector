@@ -20,3 +20,5 @@ struct prospector_weather prospector_weather_get(void);
 
 int prospector_clock_update(uint32_t local_seconds);
 void prospector_clock_get(char text[6]);
+
+void prospector_reset_clock_get(int32_t remaining_seconds, char text[6]);
